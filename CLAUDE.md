@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-관세청 UNI-PASS 공개 API 연계 Laravel 패키지 (standalone library, not an app). PHP >= 8.2, illuminate ^13.0. Currently wraps 4 of UNI-PASS's 54 APIs: API001 화물통관진행정보 (수입), API002 수출이행 내역 (수출), API021 입항보고(해상), API020 컨테이너내역.
+관세청 UNI-PASS 공개 API 연계 Laravel 패키지 (standalone library, not an app). PHP >= 8.4, illuminate ^13.0. 테스트는 Pest 5. Currently wraps 4 of UNI-PASS's 54 APIs: API001 화물통관진행정보 (수입), API002 수출이행 내역 (수출), API021 입항보고(해상), API020 컨테이너내역.
 
 All comments, docblocks, and exception messages are written in Korean — keep that convention.
 
@@ -12,8 +12,9 @@ All comments, docblocks, and exception messages are written in Korean — keep t
 
 ```bash
 composer install
-composer test              # phpunit (tests/ directory; suite currently empty)
-vendor/bin/phpunit --filter TestName   # run a single test
+composer test              # pest (tests/ directory)
+vendor/bin/pest --filter "이름"        # run a single test
+vendor/bin/pest tests/Http/ClientTest.php   # run one file
 ```
 
 There is no artisan binary here — the `unipass:track` command only runs inside a consuming Laravel app.

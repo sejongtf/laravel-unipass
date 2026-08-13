@@ -2,66 +2,39 @@
 
 declare(strict_types=1);
 
-namespace Sejongtf\LaravelUnipass\Tests;
-
-use PHPUnit\Framework\TestCase;
 use Sejongtf\LaravelUnipass\Exceptions\UnipassException;
+use Sejongtf\LaravelUnipass\Tests\FakeClient;
 use Sejongtf\LaravelUnipass\Unipass;
 
-final class UnipassTest extends TestCase
-{
-    /**
-     * @return array<string, mixed>
-     */
-    private function config(): array
-    {
-        return [
-            'services' => [
-                'cargo_clearance' => ['key' => 'key-001', 'path' => 'path/001', 'cache_ttl' => 0],
-                'export_fulfillment' => ['key' => 'key-002', 'path' => 'path/002', 'cache_ttl' => 0],
-                'sea_arrival_report' => ['key' => 'key-021', 'path' => 'path/021', 'cache_ttl' => 0],
-                'container' => ['key' => 'key-020', 'path' => 'path/020', 'cache_ttl' => 0],
-            ],
-        ];
-    }
+beforeEach(function (): void {
+    $this->client = new FakeClient;
+    $this->unipass = new Unipass($this->client, unipassConfig());
+});
 
-    public function test_resources_resolve_their_service_from_registry(): void
-    {
-        $client = new FakeClient;
-        $unipass = new Unipass($client, $this->config());
+it('각 리소스가 레지스트리에서 자기 서비스를 찾아 쓴다', function (): void {
+    $this->unipass->cargoClearance()->byCargoNo('A');
+    expect($this->client->lastCall()['path'])->toBe('path/001')
+        ->and($this->client->lastCall()['query']['crkyCn'])->toBe('key-001');
 
-        $unipass->cargoClearance()->byCargoNo('A');
-        $this->assertSame('path/001', $client->lastCall()['path']);
-        $this->assertSame('key-001', $client->lastCall()['query']['crkyCn']);
+    $this->unipass->exportFulfillment()->byBl('B');
+    expect($this->client->lastCall()['path'])->toBe('path/002')
+        ->and($this->client->lastCall()['query']['crkyCn'])->toBe('key-002');
 
-        $unipass->exportFulfillment()->byBl('B');
-        $this->assertSame('path/002', $client->lastCall()['path']);
-        $this->assertSame('key-002', $client->lastCall()['query']['crkyCn']);
+    $this->unipass->seaArrivalReport()->byCallSign('C');
+    expect($this->client->lastCall()['path'])->toBe('path/021')
+        ->and($this->client->lastCall()['query']['crkyCn'])->toBe('key-021');
 
-        $unipass->seaArrivalReport()->byCallSign('C');
-        $this->assertSame('path/021', $client->lastCall()['path']);
-        $this->assertSame('key-021', $client->lastCall()['query']['crkyCn']);
+    $this->unipass->containers()->byCargoNo('D');
+    expect($this->client->lastCall()['path'])->toBe('path/020')
+        ->and($this->client->lastCall()['query']['crkyCn'])->toBe('key-020');
+});
 
-        $unipass->containers()->byCargoNo('D');
-        $this->assertSame('path/020', $client->lastCall()['path']);
-        $this->assertSame('key-020', $client->lastCall()['query']['crkyCn']);
-    }
+it('전송 계층 클라이언트를 그대로 노출한다', function (): void {
+    expect($this->unipass->client())->toBe($this->client);
+});
 
-    public function test_client_exposes_transport_layer(): void
-    {
-        $client = new FakeClient;
-        $unipass = new Unipass($client, $this->config());
+it('등록되지 않은 서비스는 호출 시 예외를 던진다', function (): void {
+    $unipass = new Unipass(new FakeClient, ['services' => []]);
 
-        $this->assertSame($client, $unipass->client());
-    }
-
-    public function test_unregistered_service_throws_on_call(): void
-    {
-        $unipass = new Unipass(new FakeClient, ['services' => []]);
-
-        $this->expectException(UnipassException::class);
-        $this->expectExceptionMessage('unipass.services.cargo_clearance.key');
-
-        $unipass->cargoClearance()->byCargoNo('A');
-    }
-}
+    $unipass->cargoClearance()->byCargoNo('A');
+})->throws(UnipassException::class, 'unipass.services.cargo_clearance.key');

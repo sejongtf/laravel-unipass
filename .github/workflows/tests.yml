@@ -12,8 +12,8 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        # composer.json 은 php >= 8.2 이지만 dev 의존성(phpunit ^12)이 8.3+ 를 요구한다
-        php: ['8.3', '8.4']
+        # Pest 5 는 php 8.4 이상을 요구한다
+        php: ['8.4']
 
     name: PHP ${{ matrix.php }}
 

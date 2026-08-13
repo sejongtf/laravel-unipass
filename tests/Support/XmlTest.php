@@ -2,55 +2,42 @@
 
 declare(strict_types=1);
 
-namespace Sejongtf\LaravelUnipass\Tests\Support;
-
-use PHPUnit\Framework\TestCase;
 use Sejongtf\LaravelUnipass\Support\Xml;
 
-final class XmlTest extends TestCase
-{
-    public function test_scalar_returns_trimmed_value(): void
-    {
-        $this->assertSame('ABC', Xml::scalar(['key' => '  ABC  '], 'key'));
-        $this->assertSame('0', Xml::scalar(['key' => 0], 'key'));
-    }
+it('scalar 는 트림한 문자열을 반환한다', function (): void {
+    expect(Xml::scalar(['key' => '  ABC  '], 'key'))->toBe('ABC')
+        ->and(Xml::scalar(['key' => 0], 'key'))->toBe('0');
+});
 
-    public function test_scalar_returns_null_for_missing_key(): void
-    {
-        $this->assertNull(Xml::scalar([], 'key'));
-    }
+it('scalar 는 없는 키에 null 을 반환한다', function (): void {
+    expect(Xml::scalar([], 'key'))->toBeNull();
+});
 
-    public function test_scalar_returns_null_for_empty_string(): void
-    {
-        $this->assertNull(Xml::scalar(['key' => ''], 'key'));
-        $this->assertNull(Xml::scalar(['key' => '   '], 'key'));
-    }
+it('scalar 는 빈 문자열을 null 로 본다', function (): void {
+    expect(Xml::scalar(['key' => ''], 'key'))->toBeNull()
+        ->and(Xml::scalar(['key' => '   '], 'key'))->toBeNull();
+});
 
-    public function test_scalar_normalizes_empty_element_to_null(): void
-    {
-        // 빈 엘리먼트(<vydf/>)는 빈 배열로 디코드된다
-        $this->assertNull(Xml::scalar(['key' => []], 'key'));
-    }
+it('scalar 는 빈 엘리먼트를 null 로 정규화한다', function (): void {
+    // 빈 엘리먼트(<vydf/>)는 빈 배열로 디코드된다
+    expect(Xml::scalar(['key' => []], 'key'))->toBeNull();
+});
 
-    public function test_list_of_returns_empty_for_missing_or_scalar_value(): void
-    {
-        $this->assertSame([], Xml::listOf([], 'key'));
-        $this->assertSame([], Xml::listOf(['key' => 'scalar'], 'key'));
-        $this->assertSame([], Xml::listOf(['key' => []], 'key'));
-    }
+it('listOf 는 없는 키나 스칼라 값에 빈 배열을 반환한다', function (): void {
+    expect(Xml::listOf([], 'key'))->toBe([])
+        ->and(Xml::listOf(['key' => 'scalar'], 'key'))->toBe([])
+        ->and(Xml::listOf(['key' => []], 'key'))->toBe([]);
+});
 
-    public function test_list_of_wraps_single_assoc_row(): void
-    {
-        // 반복 엘리먼트가 단건이면 연관배열로 디코드된다 → [단건] 으로 정규화
-        $row = ['cargMtNo' => 'A', 'prnm' => 'B'];
+it('listOf 는 단건 연관배열을 리스트로 감싼다', function (): void {
+    // 반복 엘리먼트가 단건이면 연관배열로 디코드된다 → [단건] 으로 정규화
+    $row = ['cargMtNo' => 'A', 'prnm' => 'B'];
 
-        $this->assertSame([$row], Xml::listOf(['vo' => $row], 'vo'));
-    }
+    expect(Xml::listOf(['vo' => $row], 'vo'))->toBe([$row]);
+});
 
-    public function test_list_of_keeps_multi_row_list(): void
-    {
-        $rows = [['cargMtNo' => 'A'], ['cargMtNo' => 'B']];
+it('listOf 는 다건 리스트를 그대로 유지한다', function (): void {
+    $rows = [['cargMtNo' => 'A'], ['cargMtNo' => 'B']];
 
-        $this->assertSame($rows, Xml::listOf(['vo' => $rows], 'vo'));
-    }
-}
+    expect(Xml::listOf(['vo' => $rows], 'vo'))->toBe($rows);
+});

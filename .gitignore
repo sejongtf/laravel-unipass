@@ -4,14 +4,18 @@
 .codex/
 .claude/
 .gemini/
+.opencode/
 
 # Composer
 vendor/
 composer.lock
 
-# PHPUnit
+# Pest / PHPUnit
+.pest/
 .phpunit.cache/
 .phpunit.result.cache
 phpunit.xml
 
 .env
+auth.json
+*.local

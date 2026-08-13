@@ -2,128 +2,97 @@
 
 declare(strict_types=1);
 
-namespace Sejongtf\LaravelUnipass\Tests\Http;
-
 use Illuminate\Container\Container;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Facade;
 use Illuminate\Support\Facades\Http;
-use PHPUnit\Framework\TestCase;
 use Sejongtf\LaravelUnipass\Exceptions\UnipassException;
 use Sejongtf\LaravelUnipass\Http\Client;
 
-final class ClientTest extends TestCase
-{
-    protected function setUp(): void
-    {
-        // Http 파사드가 동작하도록 최소 컨테이너를 파사드 루트로 지정한다
-        Facade::setFacadeApplication(new Container);
-    }
+beforeEach(function (): void {
+    // Http 파사드가 동작하도록 최소 컨테이너를 파사드 루트로 지정한다
+    Facade::setFacadeApplication(new Container);
 
-    protected function tearDown(): void
-    {
-        Facade::clearResolvedInstances();
-        Facade::setFacadeApplication(null);
-    }
+    $this->client = new Client([
+        'base_url' => 'https://unipass.customs.go.kr:38010/ext/rest',
+        'timeout' => 15,
+    ]);
+});
 
-    private function client(): Client
-    {
-        return new Client([
-            'base_url' => 'https://unipass.customs.go.kr:38010/ext/rest',
-            'timeout' => 15,
-        ]);
-    }
+afterEach(function (): void {
+    Facade::clearResolvedInstances();
+    Facade::setFacadeApplication(null);
+});
 
-    public function test_decode_parses_xml_into_array(): void
-    {
-        $data = Client::decode(<<<'XML'
-            <cargCsclPrgsInfoQryRtnVo>
-                <tCnt>1</tCnt>
-                <ntceInfo/>
-                <cargCsclPrgsInfoQryVo>
-                    <cargMtNo>00ANLU083N59007001</cargMtNo>
-                    <prnm><![CDATA[TEST & GOODS]]></prnm>
-                </cargCsclPrgsInfoQryVo>
-            </cargCsclPrgsInfoQryRtnVo>
-            XML);
+it('XML 을 배열로 디코드한다', function (): void {
+    $data = Client::decode(<<<'XML'
+        <cargCsclPrgsInfoQryRtnVo>
+            <tCnt>1</tCnt>
+            <ntceInfo/>
+            <cargCsclPrgsInfoQryVo>
+                <cargMtNo>00ANLU083N59007001</cargMtNo>
+                <prnm><![CDATA[TEST & GOODS]]></prnm>
+            </cargCsclPrgsInfoQryVo>
+        </cargCsclPrgsInfoQryRtnVo>
+        XML);
 
-        $this->assertSame('1', $data['tCnt']);
-        $this->assertSame([], $data['ntceInfo']); // 빈 엘리먼트는 빈 배열
-        $this->assertSame('00ANLU083N59007001', $data['cargCsclPrgsInfoQryVo']['cargMtNo']);
-        $this->assertSame('TEST & GOODS', $data['cargCsclPrgsInfoQryVo']['prnm']);
-    }
+    expect($data['tCnt'])->toBe('1')
+        ->and($data['ntceInfo'])->toBe([]) // 빈 엘리먼트는 빈 배열
+        ->and($data['cargCsclPrgsInfoQryVo']['cargMtNo'])->toBe('00ANLU083N59007001')
+        ->and($data['cargCsclPrgsInfoQryVo']['prnm'])->toBe('TEST & GOODS');
+});
 
-    public function test_decode_throws_on_invalid_xml(): void
-    {
-        $this->expectException(UnipassException::class);
+it('잘못된 XML 이면 예외를 던진다', function (): void {
+    Client::decode('this is not xml');
+})->throws(UnipassException::class);
 
-        Client::decode('this is not xml');
-    }
+it('tCnt 가 -1 이면 ntceInfo 를 오류 메시지로 본다', function (): void {
+    expect(Client::errorMessage(['tCnt' => '-1', 'ntceInfo' => '인증키가 존재하지 않습니다.']))
+        ->toBe('인증키가 존재하지 않습니다.');
+});
 
-    public function test_error_message_detects_tcnt_minus_one(): void
-    {
-        $this->assertSame(
-            '인증키가 존재하지 않습니다.',
-            Client::errorMessage(['tCnt' => '-1', 'ntceInfo' => '인증키가 존재하지 않습니다.']),
-        );
-    }
+it('ntceInfo 가 비었으면 기본 오류 메시지를 쓴다', function (): void {
+    expect(Client::errorMessage(['tCnt' => '-1', 'ntceInfo' => []]))
+        ->toBe('UNI-PASS 요청이 실패했습니다.');
+});
 
-    public function test_error_message_falls_back_when_ntce_info_is_empty(): void
-    {
-        $this->assertSame(
-            'UNI-PASS 요청이 실패했습니다.',
-            Client::errorMessage(['tCnt' => '-1', 'ntceInfo' => []]),
-        );
-    }
+it('정상 응답이면 오류 메시지가 없다', function (): void {
+    expect(Client::errorMessage(['tCnt' => '1', 'ntceInfo' => []]))->toBeNull()
+        ->and(Client::errorMessage([]))->toBeNull();
+});
 
-    public function test_error_message_returns_null_for_normal_response(): void
-    {
-        $this->assertNull(Client::errorMessage(['tCnt' => '1', 'ntceInfo' => []]));
-        $this->assertNull(Client::errorMessage([]));
-    }
+it('서비스 경로와 쿼리로 요청한다', function (): void {
+    Http::fake([
+        '*' => Http::response('<rtnVo><tCnt>1</tCnt><vo><cargMtNo>A</cargMtNo></vo></rtnVo>'),
+    ]);
 
-    public function test_get_requests_service_path_with_query(): void
-    {
-        Http::fake([
-            '*' => Http::response('<rtnVo><tCnt>1</tCnt><vo><cargMtNo>A</cargMtNo></vo></rtnVo>'),
-        ]);
+    $data = $this->client->get('cargCsclPrgsInfoQry/retrieveCargCsclPrgsInfo', [
+        'crkyCn' => 'test-key',
+        'cargMtNo' => '00ANLU083N59007001',
+    ]);
 
-        $data = $this->client()->get('cargCsclPrgsInfoQry/retrieveCargCsclPrgsInfo', [
-            'crkyCn' => 'test-key',
-            'cargMtNo' => '00ANLU083N59007001',
-        ]);
+    expect($data['vo']['cargMtNo'])->toBe('A');
 
-        $this->assertSame('A', $data['vo']['cargMtNo']);
+    Http::assertSent(static function (Request $request): bool {
+        return str_starts_with(
+            $request->url(),
+            'https://unipass.customs.go.kr:38010/ext/rest/cargCsclPrgsInfoQry/retrieveCargCsclPrgsInfo',
+        )
+            && $request['crkyCn'] === 'test-key'
+            && $request['cargMtNo'] === '00ANLU083N59007001';
+    });
+});
 
-        Http::assertSent(static function (Request $request): bool {
-            return str_starts_with(
-                $request->url(),
-                'https://unipass.customs.go.kr:38010/ext/rest/cargCsclPrgsInfoQry/retrieveCargCsclPrgsInfo',
-            )
-                && $request['crkyCn'] === 'test-key'
-                && $request['cargMtNo'] === '00ANLU083N59007001';
-        });
-    }
+it('HTTP 실패면 예외를 던진다', function (): void {
+    Http::fake(['*' => Http::response('server error', 500)]);
 
-    public function test_get_throws_on_http_failure(): void
-    {
-        Http::fake(['*' => Http::response('server error', 500)]);
+    $this->client->get('cargCsclPrgsInfoQry/retrieveCargCsclPrgsInfo');
+})->throws(UnipassException::class, 'HTTP 500');
 
-        $this->expectException(UnipassException::class);
-        $this->expectExceptionMessage('HTTP 500');
+it('UNI-PASS 오류 응답을 예외로 바꾼다', function (): void {
+    Http::fake([
+        '*' => Http::response('<rtnVo><tCnt>-1</tCnt><ntceInfo>인증키가 존재하지 않습니다.</ntceInfo></rtnVo>'),
+    ]);
 
-        $this->client()->get('cargCsclPrgsInfoQry/retrieveCargCsclPrgsInfo');
-    }
-
-    public function test_get_throws_unipass_error_as_exception(): void
-    {
-        Http::fake([
-            '*' => Http::response('<rtnVo><tCnt>-1</tCnt><ntceInfo>인증키가 존재하지 않습니다.</ntceInfo></rtnVo>'),
-        ]);
-
-        $this->expectException(UnipassException::class);
-        $this->expectExceptionMessage('인증키가 존재하지 않습니다.');
-
-        $this->client()->get('cargCsclPrgsInfoQry/retrieveCargCsclPrgsInfo');
-    }
-}
+    $this->client->get('cargCsclPrgsInfoQry/retrieveCargCsclPrgsInfo');
+})->throws(UnipassException::class, '인증키가 존재하지 않습니다.');
