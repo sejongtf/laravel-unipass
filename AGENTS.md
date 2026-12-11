@@ -6,7 +6,7 @@
 ## 개요
 
 관세청 UNI-PASS 공개 API를 감싸는 Laravel **패키지**(앱이 아님). PHP >= 8.4, `illuminate/*` ^13.0, 테스트는 Pest 5.
-UNI-PASS의 54개 API 중 4개를 지원한다: API001 화물통관진행정보(수입), API002 수출이행 내역(수출),
+UNI-PASS의 52개 API(API001~API053, API041 결번) 중 4개를 지원한다: API001 화물통관진행정보(수입), API002 수출이행 내역(수출),
 API021 입항보고(해상), API020 컨테이너내역.
 
 ## 명령
@@ -78,7 +78,7 @@ Unipass (src/Unipass.php, 진입점)
 
 - 운영 `https://unipass.customs.go.kr:38010/ext/rest`, 테스트 `https://tunipass.customs.go.kr:38010/ext/rest` (`UNIPASS_BASE_URL`).
 - 관세청 정책상 도메인명으로만 호출할 수 있고(IP 불가) TLS 1.2 이상이 필요하다.
-- API001 데이터는 입항 후 3년까지만 조회된다.
+- API001은 데이터 보관주기 정책상 최근 3년 이내 데이터만 조회된다(2023-06-17부터 적용). 오래된 번호는 오류 없이 0건(`tCnt=0`)으로 온다.
 
 ## 문서 갱신
 
