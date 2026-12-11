@@ -90,9 +90,21 @@ final class Client implements ClientContract
         $store = Cache::store(Arr::get($cache, 'store'));
         $key = Arr::get($cache, 'prefix', 'unipass:').$path.':'.md5((string) json_encode($query));
 
-        $json = $store->remember($key, $cacheTtl, fn () => json_encode($this->request($path, $query)));
+        $cached = $store->get($key);
 
-        return json_decode((string) $json, true) ?: [];
+        if (is_string($cached)) {
+            return json_decode($cached, true) ?: [];
+        }
+
+        $data = $this->request($path, $query);
+
+        // 오류(tCnt = -1)와 빈 결과는 캐시하지 않는다. 일시 장애나 아직 고시되지 않은
+        // 데이터(다음 주 환율 등)가 TTL 동안 그대로 굳는 것을 막는다.
+        if (self::errorMessage($data) === null && (int) (Xml::scalar($data, 'tCnt') ?? 0) > 0) {
+            $store->put($key, (string) json_encode($data), $cacheTtl);
+        }
+
+        return $data;
     }
 
     /**
