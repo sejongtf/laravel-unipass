@@ -13,7 +13,7 @@ jobs:
       fail-fast: true
       matrix:
         # Pest 5 는 php 8.4 이상을 요구한다
-        php: ['8.4']
+        php: ['8.4', '8.5']
 
     name: PHP ${{ matrix.php }}
 
