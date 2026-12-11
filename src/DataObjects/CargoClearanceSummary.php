@@ -50,6 +50,10 @@ class CargoClearanceSummary
         public readonly ?string $weightUnit,           // wghtUt 중량단위
         public readonly ?string $volume,               // msrm 용적
         public readonly ?string $processedAt,          // prcsDttm 처리일시 (YYYYMMDDHHMMSS)
+        public readonly ?string $specialCargoCode = null,         // spcnCargCd 특수화물코드
+        public readonly ?string $managementTargetCargo = null,    // mtTrgtCargYnNm 관리대상화물여부명
+        public readonly ?string $releaseDutyPenalty = null,       // rlseDtyPridPassTpcd 반출의무과태료여부
+        public readonly ?string $lateDeclarationSurcharge = null, // dclrDelyAdtxYn 신고지연가산세여부
         public readonly array $raw = [],
     ) {
     }
@@ -94,6 +98,10 @@ class CargoClearanceSummary
             weightUnit: Xml::scalar($row, 'wghtUt'),
             volume: Xml::scalar($row, 'msrm'),
             processedAt: Xml::scalar($row, 'prcsDttm'),
+            specialCargoCode: Xml::scalar($row, 'spcnCargCd'),
+            managementTargetCargo: Xml::scalar($row, 'mtTrgtCargYnNm'),
+            releaseDutyPenalty: Xml::scalar($row, 'rlseDtyPridPassTpcd'),
+            lateDeclarationSurcharge: Xml::scalar($row, 'dclrDelyAdtxYn'),
             raw: $row,
         );
     }

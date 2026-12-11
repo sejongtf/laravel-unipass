@@ -22,6 +22,10 @@ it('단건 조회 결과와 진행 이력을 매핑한다', function (): void {
                 <cntrGcnt>2</cntrGcnt>
                 <pckGcnt>100</pckGcnt>
                 <vydf/>
+                <spcnCargCd/>
+                <mtTrgtCargYnNm>Y</mtTrgtCargYnNm>
+                <rlseDtyPridPassTpcd>N</rlseDtyPridPassTpcd>
+                <dclrDelyAdtxYn>Y</dclrDelyAdtxYn>
             </cargCsclPrgsInfoQryVo>
             <cargCsclPrgsInfoDtlQryVo>
                 <cargTrcnRelaBsopTpcd>수입신고수리</cargTrcnRelaBsopTpcd>
@@ -50,7 +54,11 @@ it('단건 조회 결과와 진행 이력을 매핑한다', function (): void {
         ->and($summary->packageCount)->toBe(100)
         ->and($summary->voyage)->toBeNull() // 빈 엘리먼트 → null
         ->and($summary->entryDateAt()?->toDateString())->toBe('2026-01-15')
-        ->and($summary->field('prnm'))->toBe('AUTO PARTS');
+        ->and($summary->field('prnm'))->toBe('AUTO PARTS')
+        ->and($summary->specialCargoCode)->toBeNull()
+        ->and($summary->managementTargetCargo)->toBe('Y')
+        ->and($summary->releaseDutyPenalty)->toBe('N')
+        ->and($summary->lateDeclarationSurcharge)->toBe('Y');
 
     expect($progress->events)->toHaveCount(2)
         ->and($progress->latestEvent()->processType)->toBe('수입신고수리')
