@@ -74,6 +74,20 @@ return [
             'cache_ttl' => 0,
         ],
 
+        // API012 관세환율 정보 (주 단위 고시, 조회일자별로 캐시)
+        'exchange_rate' => [
+            'key' => env('UNIPASS_EXCHANGE_RATE_KEY', ''),
+            'path' => 'trifFxrtInfoQry/retrieveTrifFxrtInfo',
+            'cache_ttl' => 86400,
+        ],
+
+        // API018 HS부호 (품명·단위·세율구분별 세율)
+        'hs_code' => [
+            'key' => env('UNIPASS_HS_CODE_KEY', ''),
+            'path' => 'hsSgnQry/searchHsSgn',
+            'cache_ttl' => 86400,
+        ],
+
     ],
 
 ];

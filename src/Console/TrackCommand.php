@@ -17,14 +17,19 @@ use Sejongtf\LaravelUnipass\Unipass;
  *   php artisan unipass:track export    <B/L> [--by=declaration]
  *   php artisan unipass:track arrival   <선박호출부호> [--by=submission]
  *   php artisan unipass:track container <화물관리번호>
+ *   php artisan unipass:track rate      <통화부호|all> [--by=export] [--date=YYYYMMDD]
+ *   php artisan unipass:track hs        <HS부호> [--english]
+ *   php artisan unipass:track hs        <품명> --by=name [--english]
  */
 class TrackCommand extends Command
 {
     protected $signature = 'unipass:track
-        {service : cargo|export|arrival|container}
-        {value : 조회 값 (화물관리번호 / B/L / 수출신고번호 / 선박호출부호 등)}
-        {--by= : 조회 방식 (cargo: cargo|hbl|mbl, export: bl|declaration, arrival: call-sign|submission)}
-        {--year= : 입항년도 (cargo --by=hbl|mbl 일 때 필요)}';
+        {service : cargo|export|arrival|container|rate|hs}
+        {value : 조회 값 (화물관리번호 / B/L / 수출신고번호 / 선박호출부호 / 통화부호 / HS부호·품명 등)}
+        {--by= : 조회 방식 (cargo: cargo|hbl|mbl, export: bl|declaration, arrival: call-sign|submission, rate: import|export, hs: code|name)}
+        {--year= : 입항년도 (cargo --by=hbl|mbl 일 때 필요)}
+        {--date= : 조회일자 YYYYMMDD (rate, 기본값: 오늘)}
+        {--english : 영문 품명으로 조회 (hs)}';
 
     protected $description = 'UNI-PASS Open API 조회 (점검용)';
 
@@ -39,7 +44,9 @@ class TrackCommand extends Command
                 'export' => $this->export($unipass, $value),
                 'arrival' => $this->arrival($unipass, $value),
                 'container' => $this->container($unipass, $value),
-                default => $this->bail("알 수 없는 서비스 [{$service}]. cargo|export|arrival|container 중 하나를 쓰세요."),
+                'rate' => $this->rate($unipass, $value),
+                'hs' => $this->hs($unipass, $value),
+                default => $this->bail("알 수 없는 서비스 [{$service}]. cargo|export|arrival|container|rate|hs 중 하나를 쓰세요."),
             };
         } catch (UnipassException $e) {
             $this->error('[UNI-PASS 오류] '.$e->getMessage());
@@ -170,6 +177,67 @@ class TrackCommand extends Command
         $this->table(['컨테이너번호', '규격코드', '봉인번호'], array_map(static fn ($c) => [
             $c->number ?? '-', $c->sizeTypeCode ?? '-', implode(', ', $c->sealNumbers) ?: '-',
         ], $result->containers));
+
+        return self::SUCCESS;
+    }
+
+    private function rate(Unipass $unipass, string $value): int
+    {
+        $by = $this->option('by') ?: 'import';
+        $date = $this->option('date') ?: null;
+        $result = match ($by) {
+            'import' => $unipass->exchangeRates()->forImport($date),
+            'export' => $unipass->exchangeRates()->forExport($date),
+            default => throw new InvalidArgumentException("rate 의 --by 는 import|export 만 가능합니다 (입력: {$by})."),
+        };
+
+        $this->info('■ 관세환율 정보 (API012)');
+
+        $rates = strtolower($value) === 'all'
+            ? $result->rates
+            : array_filter([$result->currency($value)]);
+
+        if ($rates === []) {
+            return $this->empty();
+        }
+
+        $this->table(['통화', '화폐단위', '국가', '환율(원)', '적용개시일'], array_map(static fn ($r) => [
+            $r->currencyCode ?? '-', $r->currencyName ?? '-', $r->countryCode ?? '-', $r->rate ?? '-', $r->appliesFrom ?? '-',
+        ], $rates));
+
+        return self::SUCCESS;
+    }
+
+    private function hs(Unipass $unipass, string $value): int
+    {
+        $by = $this->option('by') ?: 'code';
+        $english = (bool) $this->option('english');
+        $result = match ($by) {
+            'code' => $unipass->hsCodes()->byCode($value, $english),
+            'name' => $unipass->hsCodes()->byName($value, $english),
+            default => throw new InvalidArgumentException("hs 의 --by 는 code|name 만 가능합니다 (입력: {$by})."),
+        };
+
+        $this->info('■ HS부호 (API018)');
+
+        if ($result->isEmpty()) {
+            return $this->empty();
+        }
+
+        $this->table(['HS부호', '품명', '수량단위', '중량단위', '기본세율(%)'], array_map(static fn ($c) => [
+            $c->code ?? '-', $c->name() ?? '-', $c->quantityUnit ?? '-', $c->weightUnit ?? '-', $c->basicRate() ?? '-',
+        ], $result->codes));
+
+        // 한 건이면 세율구분별 세율까지 보여 준다
+        if (count($result->codes) === 1) {
+            $rates = $result->codes[0]->rates;
+            $this->line('세율구분별 세율:');
+            $this->table(['세율구분', '세율(%)'], array_map(
+                static fn ($type, $rate) => [$type, $rate ?? '-'],
+                array_keys($rates),
+                $rates,
+            ));
+        }
 
         return self::SUCCESS;
     }

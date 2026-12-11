@@ -6,8 +6,8 @@
 ## 개요
 
 관세청 UNI-PASS 공개 API를 감싸는 Laravel **패키지**(앱이 아님). PHP >= 8.4, `illuminate/*` ^13.0, 테스트는 Pest 5.
-UNI-PASS의 52개 API(API001~API053, API041 결번) 중 4개를 지원한다: API001 화물통관진행정보(수입), API002 수출이행 내역(수출),
-API021 입항보고(해상), API020 컨테이너내역.
+UNI-PASS의 52개 API(API001~API053, API041 결번) 중 6개를 지원한다: API001 화물통관진행정보(수입), API002 수출이행 내역(수출),
+API012 관세환율, API018 HS부호, API020 컨테이너내역, API021 입항보고(해상).
 
 ## 명령
 
@@ -68,11 +68,15 @@ Unipass (src/Unipass.php, 진입점)
 - 원본 배열을 `raw`에 보관해 매핑하지 않은 필드도 꺼낼 수 있게 한다.
 - 날짜는 원본 문자열(`YYYYMMDD`, `YYYYMMDDHHMMSS`)로 두고, 필요하면 Carbon 변환 메서드를 따로 둔다.
 - 결과 객체에는 `isEmpty()`를 둔다. 빈 결과는 예외가 아니다.
+- UNI-PASS가 오류 없이 0건으로 돌려주는 잘못된 입력(예: 10자리가 아닌 HS부호)은 Resource에서 호출 전에
+  `InvalidArgumentException`으로 막는다. `UnipassException`은 UNI-PASS 응답·전송 오류에만 쓴다.
+- 행 구조가 사용자에게 불편하면 DTO에서 묶는다. 예: API018은 HS부호 × 세율구분마다 한 행이라 `HsCodeList`가 HS부호별로 묶는다.
 
 ## 캐시
 
-`cache_ttl`은 서비스별 설정이며 `0`(현재 모든 서비스의 기본값)이면 캐시하지 않는다. 통관 진행상태는 자주 바뀌므로 캐시하지 않는다.
-긴 TTL은 선박회사·HS부호·관세율 같은 마스터 데이터 API를 추가할 때만 준다.
+`cache_ttl`은 서비스별 설정이며 `0`이면 캐시하지 않는다. 통관 진행상태처럼 자주 바뀌는 API는 `0`으로 둔다.
+긴 TTL은 기준 정보 API에만 준다(현재 관세환율·HS부호가 `86400`). 선박회사·관세율 등을 추가할 때도 같은 기준을 따른다.
+`Http\Client`는 오류(`tCnt=-1`)와 빈 결과(`tCnt=0`)를 캐시하지 않는다. 테스트에서는 `tests/FakeCache.php`를 `cache`로 바인딩한다.
 
 ## API 환경
 

@@ -41,7 +41,7 @@ vendor/bin/pest --filter "컨테이너"             # 이름으로 거르기
 - **DTO 테스트**: 실제 응답 모양의 XML을 heredoc으로 적고 `Http\Client::decode()`로 디코드한 뒤 `fromArray()`에 넘긴다.
   단건·다건·빈 결과·빈 엘리먼트를 모두 다룬다(아래 "응답 XML의 특성" 참고).
 - **전송 계층 테스트**: `Http::fake()`를 쓴다. Laravel 앱이 없으므로 `Facade::setFacadeApplication(new Container)`로
-  최소 컨테이너를 붙여 둔다(`tests/Http/ClientTest.php` 참고).
+  최소 컨테이너를 붙이고, 캐시는 `tests/FakeCache.php`를 `cache`로 바인딩해 검증한다(`tests/Http/ClientTest.php` 참고).
 
 GitHub Actions(`.github/workflows/tests.yml`)가 `5.x` 브랜치 push와 모든 PR에서 `composer test`를 실행한다.
 
@@ -85,7 +85,8 @@ Resource는 `Contracts\Client`에만 의존하므로 테스트에서 가짜 클�
        'cache_ttl' => 0,
    ],
    ```
-   통관 진행처럼 자주 바뀌는 데이터는 `cache_ttl`을 `0`으로 둔다. 선박회사·HS부호·관세율 같은 마스터 데이터만 긴 TTL을 준다.
+   통관 진행처럼 자주 바뀌는 데이터는 `cache_ttl`을 `0`으로 둔다. 관세환율·HS부호·선박회사·관세율 같은 기준 정보만 긴 TTL을 준다.
+   오류와 빈 결과는 전송 계층이 알아서 캐시하지 않는다.
 2. **DTO 작성** — `src/DataObjects/`에 응답 전체를 담는 클래스와(필요하면) 한 건을 담는 클래스를 만든다.
    - 새 DTO는 `final` 클래스, `public readonly` 프로퍼티, 정적 `fromArray()` 생성자.
    - 프로퍼티 이름은 영어로 짓고, 옆에 원본 필드명과 한글 뜻을 주석으로 단다(`// cntrNo 컨테이너번호`).

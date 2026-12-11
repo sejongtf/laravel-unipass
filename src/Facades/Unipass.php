@@ -12,6 +12,8 @@ use Sejongtf\LaravelUnipass\Unipass as UnipassManager;
  * @method static \Sejongtf\LaravelUnipass\Resources\ExportFulfillment exportFulfillment()
  * @method static \Sejongtf\LaravelUnipass\Resources\SeaArrivalReport seaArrivalReport()
  * @method static \Sejongtf\LaravelUnipass\Resources\Container containers()
+ * @method static \Sejongtf\LaravelUnipass\Resources\ExchangeRate exchangeRates()
+ * @method static \Sejongtf\LaravelUnipass\Resources\HsCode hsCodes()
  * @method static \Sejongtf\LaravelUnipass\Contracts\Client client()
  *
  * @see \Sejongtf\LaravelUnipass\Unipass

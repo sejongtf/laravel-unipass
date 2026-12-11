@@ -11,6 +11,8 @@ UNI-PASS의 오류 응답을 예외로 바꿔 준다.
 | `exportFulfillment()` | API002 수출신고번호별 수출이행 내역 | **수출** 이행·선적 여부 |
 | `seaArrivalReport()` | API021 입항보고내역(해상) | 해상 입항 정보 |
 | `containers()` | API020 컨테이너내역 | 컨테이너번호·규격·봉인번호 |
+| `exchangeRates()` | API012 관세환율 정보 | 주간 고시 관세환율 (수입·수출) |
+| `hsCodes()` | API018 HS부호 | 품명·단위·세율구분별 세율 |
 
 > 수입 화물은 API001, 수출 화물은 API002로 조회한다. 둘은 서로 다른 서비스이며 인증키도 따로 받는다.
 
@@ -41,6 +43,8 @@ UNIPASS_CARGO_CLEARANCE_KEY=      # API001 화물통관 진행정보 (수입)
 UNIPASS_EXPORT_FULFILLMENT_KEY=   # API002 수출이행 내역 (수출)
 UNIPASS_SEA_ARRIVAL_REPORT_KEY=   # API021 입항보고내역(해상)
 UNIPASS_CONTAINER_KEY=            # API020 컨테이너내역
+UNIPASS_EXCHANGE_RATE_KEY=        # API012 관세환율 정보
+UNIPASS_HS_CODE_KEY=              # API018 HS부호
 ```
 
 선택 항목:
@@ -132,6 +136,45 @@ foreach ($list->containers as $container) {
 }
 ```
 
+### 관세환율 (API012)
+
+관세환율은 주 단위(일요일 시작)로 고시된다. 조회일자가 속한 주의 환율이 오며, 날짜를 생략하면 오늘(한국 시간) 기준이다.
+
+```php
+$rates = Unipass::exchangeRates()->forImport();              // 수입, 오늘
+$rates = Unipass::exchangeRates()->forExport('2026-12-11');  // 수출, 'Ymd'·'Y-m-d'·DateTimeInterface 모두 가능
+
+$usd = $rates->currency('USD');
+$usd?->rate;              // '1329.32' — 1통화단위당 원화 (엔화도 100엔이 아닌 1엔 기준)
+$usd?->appliesFromAt();   // 적용개시일 (Carbon)
+
+foreach ($rates->rates as $rate) { $rate->currencyCode; $rate->currencyName; }
+```
+
+아직 고시되지 않은 날짜(다음 주 이후)는 빈 결과가 온다.
+
+### HS부호 (API018)
+
+HS부호는 **10자리**로만 조회된다(`8471.30-0000`처럼 구분자가 있어도 된다). 품명은 일부만 넣어도 검색된다.
+`english: true`로 조회하면 영문 품명으로 검색하고 영문 품명을 돌려준다.
+
+```php
+$hs = Unipass::hsCodes()->byCode('8471300000');
+$hs = Unipass::hsCodes()->byName('휴대용');
+$hs = Unipass::hsCodes()->byName('portable', english: true);
+
+$item = $hs->first();
+$item?->name();          // 품명
+$item?->basicRate();     // 기본세율(A), %
+$item?->rate('FUS1');    // 세율구분별 세율 (예: 한-미 FTA)
+$item?->rates;           // ['A' => '8', 'C' => '0', 'FUS1' => '0', ...]
+
+foreach ($hs->codes as $code) { $code->code; $code->quantityUnit; $code->weightUnit; }
+```
+
+UNI-PASS는 한 HS부호를 세율구분마다 한 행씩 돌려준다. 패키지는 이 행들을 HS부호 단위로 묶어 `codes`에 담는다.
+`count`(`tCnt`)는 묶기 전의 행 수다.
+
 ### 결과 객체 공통 사항
 
 - `isEmpty()`로 조회 결과가 없는지 확인한다. 결과가 없는 것은 예외가 아니다.
@@ -148,6 +191,7 @@ $cargo->raw['tCnt'];
 
 인증키 미설정, 잘못된 인증키·파라미터, HTTP 실패, XML 해석 실패는 모두
 `Sejongtf\LaravelUnipass\Exceptions\UnipassException`으로 던져진다. 메시지는 UNI-PASS가 돌려준 한글 안내문을 그대로 쓴다.
+형식이 틀린 입력(10자리가 아닌 HS부호, 잘못된 조회일자)은 API를 호출하기 전에 `InvalidArgumentException`으로 막는다.
 
 ```php
 use Sejongtf\LaravelUnipass\Exceptions\UnipassException;
@@ -181,14 +225,22 @@ php artisan unipass:track cargo     <HBL> --by=hbl --year=2026     # --by=mbl �
 php artisan unipass:track export    <B/L>                          # --by=declaration: 수출신고번호
 php artisan unipass:track arrival   <선박호출부호>                 # --by=submission: 입출항제출번호
 php artisan unipass:track container <화물관리번호>
+php artisan unipass:track rate      <통화부호|all>                 # --by=export, --date=YYYYMMDD
+php artisan unipass:track hs        <HS부호>                       # --by=name: 품명 검색, --english: 영문
 ```
 
 결과는 표로 출력된다. 인증·파라미터 오류가 나면 0이 아닌 종료코드로 끝난다.
 
 ## 캐시
 
-통관 진행상태처럼 자주 바뀌는 데이터를 다루므로 **기본적으로 캐시하지 않는다**. 캐시가 필요하면
-설정 파일을 퍼블리시한 뒤 서비스별 `cache_ttl`(초)을 지정한다.
+서비스별 `cache_ttl`(초)로 응답 캐시를 정한다. 기본값은 다음과 같다.
+
+| 서비스 | 기본 `cache_ttl` | 이유 |
+| --- | --- | --- |
+| 화물통관·수출이행·입항보고·컨테이너 | `0` (캐시 안 함) | 진행상태가 수시로 바뀐다 |
+| 관세환율·HS부호 | `86400` (1일) | 주 단위·연 단위로 바뀌는 기준 정보다 |
+
+오류 응답과 빈 결과는 캐시하지 않는다. 기본값을 바꾸려면 설정 파일을 퍼블리시한 뒤 수정한다.
 
 ```php
 // config/unipass.php

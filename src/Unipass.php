@@ -8,7 +8,9 @@ use Illuminate\Support\Arr;
 use Sejongtf\LaravelUnipass\Contracts\Client;
 use Sejongtf\LaravelUnipass\Resources\CargoClearance;
 use Sejongtf\LaravelUnipass\Resources\Container;
+use Sejongtf\LaravelUnipass\Resources\ExchangeRate;
 use Sejongtf\LaravelUnipass\Resources\ExportFulfillment;
+use Sejongtf\LaravelUnipass\Resources\HsCode;
 use Sejongtf\LaravelUnipass\Resources\SeaArrivalReport;
 
 /**
@@ -58,6 +60,22 @@ final class Unipass
     public function containers(): Container
     {
         return new Container($this->client, $this->service('container'));
+    }
+
+    /**
+     * 관세환율 정보 (API012).
+     */
+    public function exchangeRates(): ExchangeRate
+    {
+        return new ExchangeRate($this->client, $this->service('exchange_rate'));
+    }
+
+    /**
+     * HS부호 (API018).
+     */
+    public function hsCodes(): HsCode
+    {
+        return new HsCode($this->client, $this->service('hs_code'));
     }
 
     /**

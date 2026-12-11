@@ -27,6 +27,16 @@ it('각 리소스가 레지스트리에서 자기 서비스를 찾아 쓴다', f
     $this->unipass->containers()->byCargoNo('D');
     expect($this->client->lastCall()['path'])->toBe('path/020')
         ->and($this->client->lastCall()['query']['crkyCn'])->toBe('key-020');
+
+    $this->unipass->exchangeRates()->forImport('20261211');
+    expect($this->client->lastCall()['path'])->toBe('path/012')
+        ->and($this->client->lastCall()['query']['crkyCn'])->toBe('key-012')
+        ->and($this->client->lastCall()['cacheTtl'])->toBe(86400);
+
+    $this->unipass->hsCodes()->byCode('8471300000');
+    expect($this->client->lastCall()['path'])->toBe('path/018')
+        ->and($this->client->lastCall()['query']['crkyCn'])->toBe('key-018')
+        ->and($this->client->lastCall()['cacheTtl'])->toBe(86400);
 });
 
 it('전송 계층 클라이언트를 그대로 노출한다', function (): void {
