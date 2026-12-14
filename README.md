@@ -33,6 +33,11 @@ composer require sejongtf/laravel-unipass
 php artisan vendor:publish --tag=unipass-config
 ```
 
+설정 파일을 복사했다면 패키지를 업데이트할 때 새 API의 항목이 자동으로 추가되지 않는다. Laravel은 설정의 최상위 키만
+병합하므로 복사한 파일의 `services` 배열이 패키지 기본값을 통째로 대신한다. 새 버전에서 API가 추가되면
+[CHANGELOG](CHANGELOG.md)의 업그레이드 안내를 보고 `services`에 항목을 직접 추가한다. 항목이 없으면 환경변수를 넣어도
+"인증키가 설정되지 않았습니다" 예외가 난다.
+
 ## 설정
 
 UNI-PASS는 **API마다 별도의 인증키(`crkyCn`)를 발급**한다. 사용하는 API의 키만 `.env`에 넣으면 된다.
