@@ -88,6 +88,13 @@ return [
             'cache_ttl' => 86400,
         ],
 
+        // API030 관세율 기본 조회 (현재 적용 세율만 조회됨)
+        'tariff_rate' => [
+            'key' => env('UNIPASS_TARIFF_RATE_KEY', ''),
+            'path' => 'trrtQry/retrieveTrrt',
+            'cache_ttl' => 86400,
+        ],
+
     ],
 
 ];

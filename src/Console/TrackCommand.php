@@ -20,16 +20,18 @@ use Sejongtf\LaravelUnipass\Unipass;
  *   php artisan unipass:track rate      <통화부호|all> [--by=export] [--date=YYYYMMDD]
  *   php artisan unipass:track hs        <HS부호> [--english]
  *   php artisan unipass:track hs        <품명> --by=name [--english]
+ *   php artisan unipass:track tariff    <HS부호> [--type=세율구분]
  */
 class TrackCommand extends Command
 {
     protected $signature = 'unipass:track
-        {service : cargo|export|arrival|container|rate|hs}
+        {service : cargo|export|arrival|container|rate|hs|tariff}
         {value : 조회 값 (화물관리번호 / B/L / 수출신고번호 / 선박호출부호 / 통화부호 / HS부호·품명 등)}
         {--by= : 조회 방식 (cargo: cargo|hbl|mbl, export: bl|declaration, arrival: call-sign|submission, rate: import|export, hs: code|name)}
         {--year= : 입항년도 (cargo --by=hbl|mbl 일 때 필요)}
         {--date= : 조회일자 YYYYMMDD (rate, 기본값: 오늘)}
-        {--english : 영문 품명으로 조회 (hs)}';
+        {--english : 영문 품명으로 조회 (hs)}
+        {--type= : 세율구분 코드 (tariff, 예: A, C, FUS1)}';
 
     protected $description = 'UNI-PASS Open API 조회 (점검용)';
 
@@ -46,7 +48,8 @@ class TrackCommand extends Command
                 'container' => $this->container($unipass, $value),
                 'rate' => $this->rate($unipass, $value),
                 'hs' => $this->hs($unipass, $value),
-                default => $this->bail("알 수 없는 서비스 [{$service}]. cargo|export|arrival|container|rate|hs 중 하나를 쓰세요."),
+                'tariff' => $this->tariff($unipass, $value),
+                default => $this->bail("알 수 없는 서비스 [{$service}]. cargo|export|arrival|container|rate|hs|tariff 중 하나를 쓰세요."),
             };
         } catch (UnipassException $e) {
             $this->error('[UNI-PASS 오류] '.$e->getMessage());
@@ -238,6 +241,24 @@ class TrackCommand extends Command
                 $rates,
             ));
         }
+
+        return self::SUCCESS;
+    }
+
+    private function tariff(Unipass $unipass, string $value): int
+    {
+        $result = $unipass->tariffRates()->byHsCode($value, $this->option('type') ?: null);
+
+        $this->info('■ 관세율 기본 조회 (API030)');
+
+        if ($result->isEmpty()) {
+            return $this->empty();
+        }
+
+        $this->table(['세율구분', '세율구분명', '세율(%)', '단위당세액', '기준가격', '적용기간'], array_map(static fn ($r) => [
+            $r->typeCode ?? '-', $r->typeName ?? '-', $r->rate ?? '-', $r->amountPerUnit ?? '-', $r->basePrice ?? '-',
+            ($r->appliesFrom ?? '?').' ~ '.($r->appliesUntil ?? '?'),
+        ], $result->rates));
 
         return self::SUCCESS;
     }

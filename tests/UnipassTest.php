@@ -37,6 +37,11 @@ it('각 리소스가 레지스트리에서 자기 서비스를 찾아 쓴다', f
     expect($this->client->lastCall()['path'])->toBe('path/018')
         ->and($this->client->lastCall()['query']['crkyCn'])->toBe('key-018')
         ->and($this->client->lastCall()['cacheTtl'])->toBe(86400);
+
+    $this->unipass->tariffRates()->byHsCode('8471300000');
+    expect($this->client->lastCall()['path'])->toBe('path/030')
+        ->and($this->client->lastCall()['query']['crkyCn'])->toBe('key-030')
+        ->and($this->client->lastCall()['cacheTtl'])->toBe(86400);
 });
 
 it('전송 계층 클라이언트를 그대로 노출한다', function (): void {

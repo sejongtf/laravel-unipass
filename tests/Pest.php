@@ -45,6 +45,7 @@ function unipassConfig(): array
             'container' => ['key' => 'key-020', 'path' => 'path/020', 'cache_ttl' => 0],
             'exchange_rate' => ['key' => 'key-012', 'path' => 'path/012', 'cache_ttl' => 86400],
             'hs_code' => ['key' => 'key-018', 'path' => 'path/018', 'cache_ttl' => 86400],
+            'tariff_rate' => ['key' => 'key-030', 'path' => 'path/030', 'cache_ttl' => 86400],
         ],
     ];
 }

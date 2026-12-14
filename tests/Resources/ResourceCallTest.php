@@ -10,6 +10,7 @@ use Sejongtf\LaravelUnipass\Resources\ExchangeRate;
 use Sejongtf\LaravelUnipass\Resources\ExportFulfillment;
 use Sejongtf\LaravelUnipass\Resources\HsCode;
 use Sejongtf\LaravelUnipass\Resources\SeaArrivalReport;
+use Sejongtf\LaravelUnipass\Resources\TariffRate;
 use Sejongtf\LaravelUnipass\Tests\FakeClient;
 
 beforeEach(function (): void {
@@ -123,6 +124,25 @@ it('HS부호가 10자리가 아니면 호출하지 않고 예외를 던진다', 
     $resource = new HsCode($this->client, unipassService('hs_code', 'path'));
 
     expect(fn () => $resource->byCode('8471.30'))->toThrow(InvalidArgumentException::class, '10자리')
+        ->and($this->client->calls)->toBe([]);
+});
+
+it('관세율 조회 파라미터를 매핑한다', function (): void {
+    $resource = new TariffRate($this->client, unipassService('tariff_rate', 'trrtQry/retrieveTrrt'));
+
+    $resource->byHsCode('8471.30-0000');
+    expect($this->client->lastCall()['query'])->toBe(['crkyCn' => 'test-key', 'hsSgn' => '8471300000'])
+        ->and($this->client->lastCall()['path'])->toBe('trrtQry/retrieveTrrt');
+
+    // 세율구분은 대문자로 맞춘다
+    $resource->byHsCode('8471300000', 'fus1');
+    expect($this->client->lastCall()['query'])->toBe(['crkyCn' => 'test-key', 'hsSgn' => '8471300000', 'trrtTpcd' => 'FUS1']);
+});
+
+it('관세율 조회 HS부호가 10자리가 아니면 호출하지 않고 예외를 던진다', function (): void {
+    $resource = new TariffRate($this->client, unipassService('tariff_rate', 'path'));
+
+    expect(fn () => $resource->byHsCode('847130'))->toThrow(InvalidArgumentException::class, '10자리')
         ->and($this->client->calls)->toBe([]);
 });
 

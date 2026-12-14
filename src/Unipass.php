@@ -12,6 +12,7 @@ use Sejongtf\LaravelUnipass\Resources\ExchangeRate;
 use Sejongtf\LaravelUnipass\Resources\ExportFulfillment;
 use Sejongtf\LaravelUnipass\Resources\HsCode;
 use Sejongtf\LaravelUnipass\Resources\SeaArrivalReport;
+use Sejongtf\LaravelUnipass\Resources\TariffRate;
 
 /**
  * UNI-PASS 공개 API 진입점. config('unipass.services') 레지스트리에서 서비스를
@@ -76,6 +77,14 @@ final class Unipass
     public function hsCodes(): HsCode
     {
         return new HsCode($this->client, $this->service('hs_code'));
+    }
+
+    /**
+     * 관세율 기본 조회 (API030).
+     */
+    public function tariffRates(): TariffRate
+    {
+        return new TariffRate($this->client, $this->service('tariff_rate'));
     }
 
     /**

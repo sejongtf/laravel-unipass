@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Sejongtf\LaravelUnipass\Resources;
 
-use InvalidArgumentException;
 use Sejongtf\LaravelUnipass\DataObjects\HsCodeList;
+use Sejongtf\LaravelUnipass\Support\Normalize;
 
 /**
  * HS부호(API018). HS부호 또는 품명으로 품명·단위·세율구분별 세율 조회.
@@ -19,14 +19,8 @@ final class HsCode extends Resource
      */
     public function byCode(string $hsCode, bool $english = false): HsCodeList
     {
-        $digits = (string) preg_replace('/\D/', '', $hsCode);
-
         // UNI-PASS 는 10자리가 아니면 오류 없이 0건을 돌려주므로 미리 막는다
-        if (strlen($digits) !== 10) {
-            throw new InvalidArgumentException("HS부호는 10자리여야 합니다. (입력: {$hsCode})");
-        }
-
-        return $this->search(['hsSgn' => $digits], $english);
+        return $this->search(['hsSgn' => Normalize::hsCode($hsCode)], $english);
     }
 
     /**

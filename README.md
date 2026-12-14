@@ -13,6 +13,7 @@ UNI-PASS의 오류 응답을 예외로 바꿔 준다.
 | `containers()` | API020 컨테이너내역 | 컨테이너번호·규격·봉인번호 |
 | `exchangeRates()` | API012 관세환율 정보 | 주간 고시 관세환율 (수입·수출) |
 | `hsCodes()` | API018 HS부호 | 품명·단위·세율구분별 세율 |
+| `tariffRates()` | API030 관세율 기본 조회 | 세율구분별 관세율·적용기간·종량세 |
 
 > 수입 화물은 API001, 수출 화물은 API002로 조회한다. 둘은 서로 다른 서비스이며 인증키도 따로 받는다.
 
@@ -50,6 +51,7 @@ UNIPASS_SEA_ARRIVAL_REPORT_KEY=   # API021 입항보고내역(해상)
 UNIPASS_CONTAINER_KEY=            # API020 컨테이너내역
 UNIPASS_EXCHANGE_RATE_KEY=        # API012 관세환율 정보
 UNIPASS_HS_CODE_KEY=              # API018 HS부호
+UNIPASS_TARIFF_RATE_KEY=          # API030 관세율 기본 조회
 ```
 
 선택 항목:
@@ -180,6 +182,30 @@ foreach ($hs->codes as $code) { $code->code; $code->quantityUnit; $code->weightU
 UNI-PASS는 한 HS부호를 세율구분마다 한 행씩 돌려준다. 패키지는 이 행들을 HS부호 단위로 묶어 `codes`에 담는다.
 `count`(`tCnt`)는 묶기 전의 행 수다.
 
+### 관세율 기본 조회 (API030)
+
+HS부호(10자리)별로 **현재 적용 중인** 세율구분별 관세율을 조회한다. 과거 날짜 기준으로는 조회할 수 없다.
+HS부호(API018)보다 자세해서 세율구분명, 적용기간, 단위당세액(종량세·선택세), 기준가격까지 온다.
+
+```php
+$rates = Unipass::tariffRates()->byHsCode('0703.20-1000');
+$rates = Unipass::tariffRates()->byHsCode('8471300000', 'FUS1');  // 세율구분 하나만
+
+$rates->basic()?->rate;              // 기본세율(A), %
+$w2 = $rates->type('W2');            // 세율구분코드로 찾기
+$w2?->typeName;                      // '농림축산물양허관세(미추천)'
+$w2?->rate;                          // '360' (%)
+$w2?->amountPerUnit;                 // '1800' — 단위당세액(원). 종량세·선택세에만 있다
+$w2?->appliesUntilAt();              // 적용종료일 (Carbon)
+
+foreach ($rates->fta() as $fta) {    // FTA 협정세율(세율구분 F…)만
+    $fta->typeCode;                  // 'FUS1'
+    $fta->rate;
+}
+```
+
+결과가 없으면 `ntceInfo`에 "조회된 관세율 정보가 없습니다." 안내가 오지만 오류가 아니므로 `isEmpty()`로 확인한다.
+
 ### 결과 객체 공통 사항
 
 - `isEmpty()`로 조회 결과가 없는지 확인한다. 결과가 없는 것은 예외가 아니다.
@@ -232,6 +258,7 @@ php artisan unipass:track arrival   <선박호출부호>                 # --by=
 php artisan unipass:track container <화물관리번호>
 php artisan unipass:track rate      <통화부호|all>                 # --by=export, --date=YYYYMMDD
 php artisan unipass:track hs        <HS부호>                       # --by=name: 품명 검색, --english: 영문
+php artisan unipass:track tariff    <HS부호>                       # --type=FUS1: 세율구분 하나만
 ```
 
 결과는 표로 출력된다. 인증·파라미터 오류가 나면 0이 아닌 종료코드로 끝난다.
@@ -243,7 +270,7 @@ php artisan unipass:track hs        <HS부호>                       # --by=name
 | 서비스 | 기본 `cache_ttl` | 이유 |
 | --- | --- | --- |
 | 화물통관·수출이행·입항보고·컨테이너 | `0` (캐시 안 함) | 진행상태가 수시로 바뀐다 |
-| 관세환율·HS부호 | `86400` (1일) | 주 단위·연 단위로 바뀌는 기준 정보다 |
+| 관세환율·HS부호·관세율 | `86400` (1일) | 주 단위·연 단위로 바뀌는 기준 정보다 |
 
 오류 응답과 빈 결과는 캐시하지 않는다. 기본값을 바꾸려면 설정 파일을 퍼블리시한 뒤 수정한다.
 
